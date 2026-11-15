@@ -85,22 +85,22 @@ public class LoginService {
 
     public static void openRepeatedBorrowers(WebDriver driver) {
         ensureDashboard(driver);
-        clickRuleImage(driver, "https://ldc-prod-cms.lendenclub.com/repeat-loans-icon.png");
+        clickRuleImage(driver, "https://ldc-prod-cms.lendenclub.com/repeat_1.png");
     }
 
     public static void fillingFastLoans(WebDriver driver) {
         ensureDashboard(driver);
-        clickRuleImage(driver, "https://ldc-prod-cms.lendenclub.com/filling-fast-icon.png");
+        clickRuleImage(driver, "https://ldc-prod-cms.lendenclub.com/fast_1.png");
     }
 
     public static void openDailyRepaymentLoans(WebDriver driver) {
         ensureDashboard(driver);
-        clickRuleImage(driver, "https://ldc-prod-cms.lendenclub.com/daily-repayment-icon.png");
+        clickRuleImage(driver, "https://ldc-prod-cms.lendenclub.com/daily_1.png");
     }
 
     public static void openMonthlyRepaymentLoans(WebDriver driver) {
         ensureDashboard(driver);
-        clickRuleImage(driver, "https://ldc-prod-cms.lendenclub.com/monthly-repayment-icon.png");
+        clickRuleImage(driver, "https://ldc-prod-cms.lendenclub.com/monthly_1.png");
     }
 
     private static void clickRuleImage(WebDriver driver, String src) {
