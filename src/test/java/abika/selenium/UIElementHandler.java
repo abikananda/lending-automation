@@ -17,27 +17,35 @@ public class UIElementHandler {
 
     public static void scrollToLoadMoreCards(WebDriver driver) {
         try {
-            WebElement scrollableContainer = null;
-            try {
-                scrollableContainer = driver.findElement(By.cssSelector("div[class*='MuiBox-root'][style*='overflow']"));
-            } catch (Exception e1) {
-                try {
-                    scrollableContainer = driver.findElement(By.cssSelector("div.MuiBox-root.css-rvjv84"));
-                } catch (Exception e2) {
-                    try {
-                        scrollableContainer = driver.findElement(By.cssSelector("main, [role='main'], .MuiContainer-root"));
-                    } catch (Exception e3) {
-                        ((JavascriptExecutor) driver).executeScript("window.scrollBy(0, window.innerHeight * 0.8);");
-                        return;
-                    }
-                }
+            JavascriptExecutor js = (JavascriptExecutor) driver;
+
+            WebElement scrollableContainer = (WebElement) js.executeScript(
+                    "const card=document.querySelector(\'div.MuiBox-root.css-79elbk\');" +
+                    "const roots=[];" +
+                    "if(card){let el=card.parentElement;while(el&&el!==document.body){roots.push(el);el=el.parentElement;}}" +
+                    "roots.push(...document.querySelectorAll('[style*=overflow], [role=main], main'));" +
+                    "let best=null,bestRange=-1;" +
+                    "for(const el of roots){const s=getComputedStyle(el);" +
+                    "const range=el.scrollHeight-el.clientHeight;" +
+                    "if(range>0&&(s.overflowY==='auto'||s.overflowY==='scroll'||s.overflow==='auto'||s.overflow==='scroll'||el===document.scrollingElement)&&range>bestRange){best=el;bestRange=range;}}" +
+                    "return best || document.scrollingElement;");
+
+            if (scrollableContainer == null) return;
+
+            Object before = js.executeScript("return arguments[0].scrollTop || 0;", scrollableContainer);
+            long currentScroll = WebDriverWaitManager.safeCastToLong(before);
+
+            for (int i = 0; i < 8; i++) {
+                js.executeScript(
+                        "const el=arguments[0];" +
+                        "const step=Math.max(el.clientHeight*0.9,300);" +
+                        "el.scrollTop=Math.min(el.scrollTop+step,el.scrollHeight);" +
+                        "el.dispatchEvent(new Event('scroll',{bubbles:true}));",
+                        scrollableContainer);
+                Thread.sleep(300);
             }
 
-            Object before = ((JavascriptExecutor) driver).executeScript("return arguments[0].scrollTop;", scrollableContainer);
-            long currentScroll = WebDriverWaitManager.safeCastToLong(before);
-            ((JavascriptExecutor) driver).executeScript(
-                    "arguments[0].scrollTop += arguments[0].clientHeight * 0.8;", scrollableContainer);
-            Object after = ((JavascriptExecutor) driver).executeScript("return arguments[0].scrollTop;", scrollableContainer);
+            Object after = js.executeScript("return arguments[0].scrollTop || 0;", scrollableContainer);
             long newScroll = WebDriverWaitManager.safeCastToLong(after);
             logger.debug("Borrower scroll position {} -> {}", currentScroll, newScroll);
         } catch (Exception e) {
