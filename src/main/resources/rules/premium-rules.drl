@@ -24,7 +24,7 @@ when
     $b : Borrower(
         repeated,
         borrowerType == "SALARIED",
-        creditScore >= 730,
+        creditScore >= 750,
         lendenScore >= 770,
         income >= 80000,
         interestRate >= 18 && interestRate <= 48,
@@ -45,7 +45,7 @@ when
     $b : Borrower(
         repeated,
         borrowerType == "SALARIED",
-        creditScore >= 700,
+        creditScore >= 720,
         lendenScore >= 750,
         income >= 50000,
         interestRate >= 18 && interestRate <= 48,
