@@ -54,29 +54,46 @@ public class UIElementHandler {
     }
 
     /**
-     * Non-financial borrower-details click. No retry is performed here.
+     * Non-financial borrower-details click with bounded retry for transient UI lag.
      */
     public static void clickCardArrowFast(WebDriver driver, WebElement card) {
         try {
-            Object result = ((JavascriptExecutor) driver).executeScript(
-                    "const card=arguments[0];" +
-                    "const sel=arguments[1];" +
-                    "if(document.querySelector(sel)) return 'POPUP_PRESENT';" +
-                    "const arrow=card.querySelector(\"div[aria-label='View borrower details']\");" +
-                    "if(!arrow) return 'ARROW_MISSING';" +
-                    "arrow.scrollIntoView({block:'center'});" +
-                    "arrow.click();" +
-                    "return 'CLICKED';",
-                    card, BORROWER_POPUP_SELECTOR);
+            for (int attempt = 0; attempt < 2; attempt++) {
+                Object result = ((JavascriptExecutor) driver).executeScript(
+                        "const card=arguments[0];" +
+                        "const sel=arguments[1];" +
+                        "if(document.querySelector(sel)||findPopup()) return 'POPUP_PRESENT';" +
+                        "const arrow=card.querySelector(\"div[aria-label='View borrower details']\");" +
+                        "if(!arrow) return 'ARROW_MISSING';" +
+                        "arrow.scrollIntoView({block:'center'});" +
+                        "arrow.click();" +
+                        "return 'CLICKED';" +
+                        "function findPopup(){" +
+                        "  return !!document.querySelector('[role=dialog], .MuiModal-root') || " +
+                        "  Array.from(document.querySelectorAll('div')).some(el=>{const r=el.getBoundingClientRect();" +
+                        "  const t=el.innerText||'';return r.width>0&&r.height>0&&t.includes('Personal Details')&&t.includes('Loan Details');});}",
+                        card, BORROWER_POPUP_SELECTOR);
 
-            String status = String.valueOf(result);
-            if ("POPUP_PRESENT".equals(status)) {
-                throw new IllegalStateException("Previous borrower popup is still present; refusing to open next borrower");
+                String status = String.valueOf(result);
+                if ("POPUP_PRESENT".equals(status)) {
+                    if (isBorrowerPopupVisibleFast(driver)) return;
+                    throw new IllegalStateException("Previous borrower popup is still present; refusing to open next borrower");
+                }
+                if (!"CLICKED".equals(status)) {
+                    throw new NoSuchElementException("Borrower details arrow was not found");
+                }
+
+                try {
+                    WebDriverWaitManager.getStandardWait().until(UIElementHandler::isBorrowerPopupVisibleFast);
+                    return;
+                } catch (TimeoutException e) {
+                    if (attempt == 0) {
+                        logger.warn("Borrower popup did not appear after first click; retrying once");
+                        continue;
+                    }
+                    throw new IllegalStateException("Borrower popup did not open after a bounded retry", e);
+                }
             }
-            if (!"CLICKED".equals(status)) {
-                throw new NoSuchElementException("Borrower details arrow was not found");
-            }
-            WebDriverWaitManager.getShortWait().until(UIElementHandler::isBorrowerPopupVisibleFast);
         } catch (IllegalStateException e) {
             throw e;
         } catch (Exception e) {
@@ -91,9 +108,12 @@ public class UIElementHandler {
     public static void closePopupFast(WebDriver driver) {
         try {
             Object result = ((JavascriptExecutor) driver).executeScript(
-                    "const popup=document.querySelector(arguments[0]);" +
+                    "const exact=document.querySelector(arguments[0]);" +
+                    "let popup=exact||document.querySelector('[role=dialog], .MuiModal-root');" +
+                    "if(!popup){popup=Array.from(document.querySelectorAll('div')).find(el=>{const r=el.getBoundingClientRect();" +
+                    "const t=el.innerText||'';return r.width>0&&r.height>0&&t.includes('Personal Details')&&t.includes('Loan Details');});}" +
                     "if(!popup) return 'NO_POPUP';" +
-                    "const closeBtn=popup.querySelector('svg');" +
+                    "const closeBtn=popup.querySelector('svg, button[aria-label*=close i], button[aria-label*=Close i]');" +
                     "if(!closeBtn) return 'CLOSE_MISSING';" +
                     "closeBtn.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}));" +
                     "return 'CLICKED';",
@@ -127,20 +147,17 @@ public class UIElementHandler {
 
     private static boolean borrowerPopupExistsFast(WebDriver driver) {
         Object result = ((JavascriptExecutor) driver).executeScript(
-                "return document.querySelector(arguments[0]) !== null;", BORROWER_POPUP_SELECTOR);
+                "const exact=document.querySelector(arguments[0]);" +
+                "if(exact) return true;" +
+                "if(document.querySelector('[role=dialog], .MuiModal-root')) return true;" +
+                "return Array.from(document.querySelectorAll('div')).some(el=>{const r=el.getBoundingClientRect();" +
+                "const t=el.innerText||'';return r.width>0&&r.height>0&&t.includes('Personal Details')&&t.includes('Loan Details');});",
+                BORROWER_POPUP_SELECTOR);
         return Boolean.TRUE.equals(result);
     }
 
     private static boolean isBorrowerPopupVisibleFast(WebDriver driver) {
-        Object result = ((JavascriptExecutor) driver).executeScript(
-                "const el=document.querySelector(arguments[0]);" +
-                "if(!el) return false;" +
-                "const s=getComputedStyle(el);" +
-                "if(s.display==='none'||s.visibility==='hidden'||Number(s.opacity)===0) return false;" +
-                "const r=el.getBoundingClientRect();" +
-                "return r.width>0&&r.height>0;",
-                BORROWER_POPUP_SELECTOR);
-        return Boolean.TRUE.equals(result);
+        return borrowerPopupExistsFast(driver);
     }
 
     /**

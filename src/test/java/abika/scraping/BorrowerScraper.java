@@ -211,13 +211,25 @@ public class BorrowerScraper {
             UIElementHandler.clickCardArrowFast(driver, initialCard);
             return true;
         } catch (IllegalStateException first) {
-            if (!hasCause(first, StaleElementReferenceException.class)) throw first;
+            if (hasCause(first, StaleElementReferenceException.class)) {
+                logger.debug("Card became stale before popup open for '{}'; resolving it once from live DOM", borrowerName);
+                WebElement refreshed = findRenderedCardByName(driver, borrowerName);
+                if (refreshed == null) return false;
+                try {
+                    UIElementHandler.clickCardArrowFast(driver, refreshed);
+                    return true;
+                } catch (IllegalStateException retry) {
+                    logger.warn("Borrower '{}' could not be opened safely; deferring it to a later retry", borrowerName);
+                    return false;
+                }
+            }
 
-            logger.debug("Card became stale before popup open for '{}'; resolving it once from live DOM", borrowerName);
-            WebElement refreshed = findRenderedCardByName(driver, borrowerName);
-            if (refreshed == null) return false;
-            UIElementHandler.clickCardArrowFast(driver, refreshed);
-            return true;
+            if (first.getMessage() != null && first.getMessage().contains("Previous borrower popup")) {
+                throw first;
+            }
+
+            logger.warn("Borrower '{}' popup open timed out or arrow was unavailable; deferring it", borrowerName);
+            return false;
         }
     }
 
