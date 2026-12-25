@@ -47,7 +47,7 @@ public class BorrowerDetailParser {
                 new String[]{"Occupation", "Monthly Income"},
                 new String[]{"occupation", "income"});
             b.setBorrowerType(((String) panel2Data.get("occupation")).trim());
-            b.setIncome(TextParsingUtils.parseDouble((String) panel2Data.get("income")));
+            b.setIncome(TextParsingUtils.parseMonthlyIncome((String) panel2Data.get("income")));
             panel2Timer.end();
 
             // Panel 3: Personal Details - Extract 2 fields in 1 batch call
@@ -146,7 +146,7 @@ public class BorrowerDetailParser {
 
             UIElementHandler.expandPanel(driver, WebDriverWaitManager.getUltraShortWait(), "Professional Details");
             b.setBorrowerType(TextParsingUtils.safelyParseString(By.xpath(getXPath("Occupation")), driver));
-            b.setIncome(TextParsingUtils.safelyParseDouble(By.xpath(getXPath("Monthly Income")), driver));
+            b.setIncome(TextParsingUtils.safelyParseMonthlyIncome(By.xpath(getXPath("Monthly Income")), driver));
 
             UIElementHandler.expandPanel(driver, WebDriverWaitManager.getUltraShortWait(), "Personal Details");
             b.setName(TextParsingUtils.safelyParseString(By.xpath(getXPath("Name")), driver));
