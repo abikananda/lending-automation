@@ -12,6 +12,8 @@ import abika.selenium.WebDriverWaitManager;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Utility class for safe text extraction and parsing from WebElements
@@ -123,6 +125,17 @@ public class TextParsingUtils {
         return textOpt.orElse("");
     }
 
+    /**
+     * Safely parse the minimum monthly income from a displayed amount or range.
+     * Examples: "60000" -> 60000, "₹60,000" -> 60000,
+     * "70K - 80K" -> 70000, and "0.7L - 0.8L" -> 70000.
+     * For ranges, the first (lower-bound) amount is used.
+     */
+    public static double safelyParseMonthlyIncome(By locator, WebDriver driver) {
+        Optional<String> textOpt = safelyGetText(locator, driver);
+        return textOpt.map(TextParsingUtils::parseMonthlyIncome).orElse(0.0);
+    }
+
     // --- Helper methods for JavaScript extracted text ---
 
     /**
@@ -136,6 +149,52 @@ public class TextParsingUtils {
             String cleaned = text.replaceAll("[^\\d.\\-]", "").replaceAll(",", "");
             return Double.parseDouble(cleaned);
         } catch (Exception e) {
+            return 0.0;
+        }
+    }
+
+    /**
+     * Parse monthly income from a single amount or a range.
+     * Supports plain rupee amounts and K/L/Lakh/Crore suffixes.
+     * The first amount is selected as the conservative minimum.
+     */
+    public static double parseMonthlyIncome(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            return 0.0;
+        }
+
+        Pattern amountPattern = Pattern.compile(
+                "(?i)(\\d[\\d,]*(?:\\.\\d+)?)\\s*(crores?|cr|lakhs?|lacs?|lac|l|k|thousand)?");
+        Matcher matcher = amountPattern.matcher(text);
+        if (!matcher.find()) {
+            logger.info("⚠️ Invalid monthly income format: {}", text);
+            return 0.0;
+        }
+
+        try {
+            double amount = Double.parseDouble(matcher.group(1).replace(",", ""));
+            String suffix = matcher.group(2);
+            if (suffix == null) return amount;
+
+            switch (suffix.toLowerCase(java.util.Locale.ROOT)) {
+                case "k":
+                case "thousand":
+                    return amount * 1_000;
+                case "l":
+                case "lac":
+                case "lacs":
+                case "lakh":
+                case "lakhs":
+                    return amount * 100_000;
+                case "cr":
+                case "crore":
+                case "crores":
+                    return amount * 10_000_000;
+                default:
+                    return amount;
+            }
+        } catch (NumberFormatException e) {
+            logger.info("⚠️ Invalid monthly income format: {}", text);
             return 0.0;
         }
     }
